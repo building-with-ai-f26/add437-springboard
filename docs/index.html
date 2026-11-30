@@ -157,7 +157,7 @@
       <p>
         <strong>Current Status:</strong> Live web app (Build 4: tested and improved)<br />
         <strong>Try it:</strong> <a href="https://dj-app-6xjr.onrender.com/app/">https://dj-app-6xjr.onrender.com/app/</a> (first load can take up to a minute while the free server wakes up)<br />
-        <img src="screenshot.png" alt="Screenshot of an earlier Springboard prototype" style="max-width:100%;border:1px solid #ddd;border-radius:8px;margin-top:12px;" />
+        <img src="Springboard%20Eval/Genre%20Match%20-%20After.png" alt="Springboard suggesting real songs after Got to Be Real, with key, tempo and vibe scores" style="max-width:100%;border:1px solid #ddd;border-radius:8px;margin-top:12px;" />
       </p>
       <p class="meta">
         Build 5 will add a two-minute video. Build 4 test evidence is in the “Build 4 testing” section below.
@@ -300,6 +300,9 @@
           <li><strong>Things learned:</strong> A public AI route needs a rate limit and a spending cap, or anyone can spend my credit. Static hosting (GitHub Pages) can’t keep a secret key, so the app needs a server host.</li>
           <li><strong>What broke / changed in PRD:</strong> PRD v3 adds hosting, data and security choices. I chose browser storage over a database because sets are personal and there’s no sign-in. The free server sleeps when idle, so the first load is slow.</li>
           <li><strong>Cost & time this week:</strong> $0.05 in OpenRouter calls (see openrouter.ai → Activity) · 6 hours</li>
+          <li><strong>PostHog on the live Render app:</strong> session replays from <code>dj-app-6xjr.onrender.com</code> show a tester’s full workflow, from reviewing a set to adding tracks and asking for AI suggestions.<br />
+            <img src="posthog-replay-timeline.png" alt="PostHog session replay on the live Render app with its timeline: reviews a set, then creates a new set and adds tracks" style="max-width:100%;border:1px solid #ddd;border-radius:8px;margin:8px 0" />
+            <img src="posthog-replay-suggestions.png" alt="PostHog session replay on the live Render app showing AI song suggestions" style="max-width:100%;border:1px solid #ddd;border-radius:8px;margin:8px 0" /></li>
         </ul>
       </div>
 
