@@ -27,6 +27,7 @@ load_env()
 KEY = os.environ.get("OPENROUTER_API_KEY", "")
 MODEL = os.environ.get("OPENROUTER_MODEL", "openai/gpt-4o-mini")
 YT_KEY = os.environ.get("YOUTUBE_API_KEY", "")  # optional: enables YouTube search
+LFM_KEY = os.environ.get("LASTFM_API_KEY", "")  # optional: enables Last.fm similar tracks
 PORT = int(os.environ.get("PORT", "8000"))
 HOST = "0.0.0.0" if os.environ.get("PORT") else "127.0.0.1"  # public only on the host
 
@@ -87,9 +88,11 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == "/api/health":
-            return self.send_json(200 if key_ok() else 503, {"ok": key_ok(), "yt": bool(YT_KEY)})
+            return self.send_json(200 if key_ok() else 503, {"ok": key_ok(), "yt": bool(YT_KEY), "lfm": bool(LFM_KEY)})
         if self.path.startswith("/api/yt?"):
             return self.youtube()
+        if self.path.startswith("/api/similar?"):
+            return self.similar()
         return super().do_GET()
 
     def youtube(self):
@@ -112,6 +115,36 @@ class Handler(SimpleHTTPRequestHandler):
         items = [{"id": it["id"]["videoId"], "title": it["snippet"]["title"], "channel": it["snippet"]["channelTitle"],
                   "year": it["snippet"].get("publishedAt", "")[:4]} for it in data.get("items", []) if it.get("id", {}).get("videoId")]
         return self.send_json(200, {"result": items})
+
+    def lastfm(self, params):
+        url = "https://ws.audioscrobbler.com/2.0/?" + urllib.parse.urlencode({**params, "api_key": LFM_KEY, "format": "json", "autocorrect": 1})
+        with urllib.request.urlopen(url, timeout=15) as r:
+            return json.load(r)
+
+    def similar(self):
+        if not LFM_KEY:
+            return self.send_json(503, {"error": "Last.fm isn't set up."})
+        limited = rate_limited(self.client_ip())
+        if limited:
+            return self.send_json(429, {"error": limited})
+        q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query)
+        artist, title = q.get("artist", [""])[0][:120].strip(), q.get("title", [""])[0][:150].strip()
+        if not artist or not title:
+            return self.send_json(400, {"error": "bad request"})
+        out = []
+        try:
+            d = self.lastfm({"method": "track.getsimilar", "artist": artist, "track": title, "limit": 30})
+            for x in d.get("similartracks", {}).get("track", []):
+                out.append({"title": x.get("name", ""), "artist": (x.get("artist") or {}).get("name", ""), "match": x.get("match", 0)})
+            if len(out) < 8:  # not much data on this exact song: use similar artists' top tracks
+                d = self.lastfm({"method": "artist.getsimilar", "artist": artist, "limit": 6})
+                for a in d.get("similarartists", {}).get("artist", [])[:6]:
+                    tt = self.lastfm({"method": "artist.gettoptracks", "artist": a.get("name", ""), "limit": 2})
+                    for x in tt.get("toptracks", {}).get("track", [])[:2]:
+                        out.append({"title": x.get("name", ""), "artist": a.get("name", ""), "match": float(a.get("match", 0) or 0) * 0.5})
+        except Exception as e:
+            print("Last.fm error:", e)
+        return self.send_json(200, {"result": [o for o in out if o["title"] and o["artist"]][:30]})
 
     def do_POST(self):
         if self.path != "/api/ai":
