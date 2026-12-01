@@ -26,7 +26,7 @@ for (let i = 1; i <= 30; i++) {
 The empty body means none of these calls reach the AI, so the test costs nothing.
 
 ## Agent security review: what it found and what I fixed
-1. **No rate limit on `/api/ai`.** Anyone could call it in a loop and spend my credit. *Fixed:* 20 requests per visitor per 10 minutes, and 300 per day for the whole app; extra requests get a 429 with a friendly message.
+1. **No rate limit on `/api/ai`.** Anyone could call it in a loop and spend my credit. *Fixed:* 30 requests per visitor per 10 minutes (raised from 20 in Build 5), and 300 per day for the whole app; extra requests get a 429 with a friendly message.
 2. **No request size limit.** A huge upload could tie up the server. *Fixed:* bodies over 4 MB are refused (413) and prompts are cut to 6,000 characters.
 3. **No cap on AI reply length.** *Fixed:* `max_tokens` is 1,500 per call.
 4. **Error messages leaked OpenRouter's raw error text to the browser.** *Fixed:* the browser now gets a short generic message; details go to the server log only.
@@ -39,3 +39,10 @@ The empty body means none of these calls reach the AI, so the test costs nothing
 - Anyone who knows the URL can use the AI (there's no sign-in). Acceptable for a class demo with the caps above.
 - BPM and key data come from AI and web sources and can be wrong; the app labels them "verified", "likely" or "estimate".
 - Render's free tier sleeps after inactivity, so the first visit can take ~50 seconds to load.
+
+## Update (Build 5): song lookups, previews and YouTube
+- **YouTube key:** stored only in Render's environment (`YOUTUBE_API_KEY`), restricted in Google Cloud to the YouTube Data API v3, with no billing enabled. YouTube searches go through the server (`GET /api/yt`) and share the same per-visitor rate limit as the AI route.
+- **Apple Music and Deezer lookups** run in the visitor's browser against free public endpoints with no keys, so there is nothing secret to leak. Previews stream directly from Apple, Deezer, YouTube or SoundCloud; the server stores nothing.
+- **Pasted text and AI output:** song lines are sent to the AI as data inside `<songs>` tags, never as instructions; every catalog and AI value is escaped before it is shown; SoundCloud links are only accepted if they start with `https://soundcloud.com/`.
+- **Rate limit raised to 30 AI calls per visitor per 10 minutes** (one “Suggest songs” click now makes about four calls: AI picks, a DJ-set web search and online checks). The 300-calls-per-day cap and the OpenRouter spending cap are unchanged.
+- **Rollback:** Render → Events → choose the last good deploy → Rollback.
