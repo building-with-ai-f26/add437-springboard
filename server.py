@@ -37,7 +37,7 @@ WINDOW = 10 * 60          # ...per 10 minutes
 DAILY_TOTAL = 300         # AI requests per day across everyone (spend backstop)
 MAX_BODY = 4_000_000      # bytes; a shrunk screenshot is well under this
 MAX_PROMPT = 6_000        # characters
-MAX_TOKENS = 1_500        # cap on each AI reply
+MAX_TOKENS = 3_000        # cap on each AI reply
 
 lock = threading.Lock()
 hits = defaultdict(deque)
@@ -59,6 +59,36 @@ def rate_limited(ip):
         q.append(now)
         day["count"] += 1
     return None
+
+def parse_list(text):
+    """Pull the JSON list out of the AI's reply. If the reply was cut off, keep every complete item."""
+    m = re.search(r"\[.*\]", text, re.S)
+    if m:
+        try:
+            return json.loads(m.group(0))
+        except Exception:
+            pass
+    items, depth, start, in_str, esc = [], 0, None, False, False
+    for i, ch in enumerate(text[text.find("["):] if "[" in text else ""):
+        if in_str:
+            esc = (ch == "\\") and not esc
+            if ch == '"' and not esc:
+                in_str = False
+            continue
+        if ch == '"':
+            in_str = True
+        elif ch == "{":
+            if depth == 0:
+                start = i
+            depth += 1
+        elif ch == "}" and depth:
+            depth -= 1
+            if depth == 0 and start is not None:
+                try:
+                    items.append(json.loads((text[text.find("["):])[start:i + 1]))
+                except Exception:
+                    pass
+    return items
 
 def key_ok():
     return bool(KEY) and "replace" not in KEY
@@ -186,11 +216,7 @@ class Handler(SimpleHTTPRequestHandler):
         text = data["choices"][0]["message"]["content"] or ""
         usage = data.get("usage", {})
         print(f"AI call: {usage.get('prompt_tokens')} in / {usage.get('completion_tokens')} out tokens")
-        m = re.search(r"\[.*\]", text, re.S)  # pull the JSON list out of the reply
-        try:
-            result = json.loads(m.group(0)) if m else []
-        except Exception:
-            result = []
+        result = parse_list(text)
         return self.send_json(200, {"result": result})
 
 if __name__ == "__main__":
