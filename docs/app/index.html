@@ -158,6 +158,8 @@ label.check input{width:auto}
 .step.now{border-color:var(--accent);color:var(--ink);box-shadow:0 0 10px rgba(167,123,255,.35)}
 .step.done{color:var(--green)}.step.done b{border-color:var(--green);color:var(--green)}
 .steptip{margin:0 0 14px}
+.guard{margin-top:10px}.guard ul{margin:4px 0 0;padding-left:18px}
+.djnote a{color:var(--teal)}
 .dlgwrap{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.65);display:grid;place-items:center;padding:16px}
 .dlg{width:min(480px,100%)}
 .dlgwrap[hidden]{display:none}
@@ -165,6 +167,7 @@ label.check input{width:auto}
 .pv:hover{background:rgba(167,123,255,.15)}
 .chk.bad{color:var(--red);border-color:var(--red)}
 #player{position:fixed;left:16px;bottom:16px;z-index:36;max-width:min(640px,calc(100vw - 120px));display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:#111114;border:1px solid var(--accent);border-radius:14px;padding:10px 14px;box-shadow:0 10px 30px rgba(0,0,0,.7)}
+#player[hidden]{display:none}
 #player img{border-radius:6px}.pvt{min-width:140px;flex:1}
 .am{display:inline-block;background:#fff;color:#000;border-radius:8px;padding:5px 10px;font-size:.8rem;font-weight:700;text-decoration:none}
 .pvc{font-size:.72rem}
@@ -267,11 +270,22 @@ const hueOf=k=>k?`hsl(${(kn(k).n-1)*30} ${kn(k).l==="A"?"70%":"80%"} ${kn(k).l==
 
 // ---------- vibe scoring (key, tempo, genre, mood/sound, era, energy)
 function energyTarget(curve,pos,n){ if(curve==="steady") return 3; if(curve==="wave") return [2,3,4,5,4,3][pos%6]; return 2+3*pos/Math.max(1,n-1); }
+const FAMILIES={
+  disco:["disco","nu-disco","nu disco","italo","euro disco","philly","soul","funk","boogie","post-disco","pinoy disco","opm disco","disco house","jazz-funk"],
+  house:["house","french house","deep house","tech house","progressive house","disco house","funky house","afro house","electro house","soulful house","nu-disco","garage","dance"],
+  techno:["techno","minimal","acid","industrial techno","melodic techno","trance"],
+  pop:["pop","dance-pop","synth-pop","electropop","teen pop","k-pop","europop"],
+  hiphop:["hip hop","hip-hop","rap","trap","r&b","rnb","grime"],
+  rock:["rock","indie","alternative","punk","britpop","new wave","metal"],
+  latin:["latin","reggaeton","salsa","cumbia","bachata","dembow","baile funk"],
+  afro:["afrobeats","afro house","amapiano","afrobeat","afro"]};
+const famOf=g=>{ g=low(g); if(!g) return []; return Object.keys(FAMILIES).filter(f=>FAMILIES[f].some(w=>g===w||g.includes(w))); };
+const sameFam=(a,b)=>{ const A=famOf(a.sub||a.genre).concat(famOf(a.genre)), B=famOf(b.sub||b.genre).concat(famOf(b.genre)); return A.some(x=>B.includes(x)); };
 const tagsOf=t=>new Set([...(t.moods||[]),...(t.inst||[]),t.vocals||""].filter(Boolean));
 function factors(a,b,s,energyGoal){
   const k=keyMove(a.key,b.key).s, p=bpmRel(a.bpm,b.bpm).pct;
   const tol=tolOf(s&&s.shape), tempo=p<=tol/2?1:p<=tol?.8:p<=tol*1.6?.4:.1;
-  let genre=.5; if(a.sub&&b.sub&&a.sub===b.sub) genre=1; else if(a.genre&&b.genre) genre=a.genre===b.genre?.7:(a.sub&&b.sub&&a.sub.split(" ").some(w=>b.sub.includes(w))?.5:.15);
+  let genre=.5; if(a.sub&&b.sub&&a.sub===b.sub) genre=1; else if(a.genre&&b.genre) genre=a.genre===b.genre?.8:sameFam(a,b)?.7:.15;
   const A=tagsOf(a),B=tagsOf(b); let mood=.5; if(A.size&&B.size){ const inter=[...A].filter(x=>B.has(x)).length; mood=inter/new Set([...A,...B]).size; mood=Math.min(1,mood*1.6); }
   const era=a.year&&b.year?Math.max(0,1-Math.abs(a.year-b.year)/20):.5;
   const energy=energyGoal==null?.5:1-Math.abs((b.energy||3)-energyGoal)/4;
@@ -285,6 +299,7 @@ function weights(sh){
 function vibeScore(a,b,s,energyGoal){
   const f=factors(a,b,s,energyGoal), w=weights(s.shape); let sc=0; for(const k in w) sc+=w[k]*f[k];
   if(s.shape.vocals&&s.shape.vocals!=="any"&&b.vocals&&b.vocals!==s.shape.vocals) sc*=.6;
+  if(b.dj) sc=Math.min(1,sc+.12);
   return {score:sc,f};
 }
 const dots=v=>"●".repeat(v>=.8?3:v>=.5?2:v>=.25?1:0).padEnd(3,"○");
@@ -408,7 +423,7 @@ const listText=s=>s.tracks.map(t=>`${t.title} - ${t.artist}, ${t.bpm}, ${t.key}$
 function homePage(){
   $("#main").innerHTML=`<div class="hero"><div><h1>Your sets</h1><p class="muted" style="margin:4px 0 0">Build a DJ set that flows: Springboard checks every transition by key, tempo and vibe.</p></div>
     <div class="toggle"><button class="btn primary" id="newSetTop">+ Start a new set</button><button class="btn" id="importBtn">Import set</button><input type="file" id="importFile" accept=".json,application/json" hidden></div></div>
-  <ol class="how" aria-label="How it works"><li><b>1</b>Name your set</li><li><b>2</b>Add songs: paste a list or a playlist screenshot</li><li><b>3</b>Shape it and auto-order it</li><li><b>4</b>Play it with transition tips</li></ol>
+  <ol class="how" aria-label="How it works"><li><b>1</b>Name your set</li><li><b>2</b>Add songs: paste a list or a playlist screenshot</li><li><b>3</b>Set guardrails, get AI suggestions and auto-order</li><li><b>4</b>Play it with transition tips</li></ol>
   <div class="grid">${sets.map(s=>`<article class="card">
     <button class="open" data-open="${s.id}" aria-label="Open ${esc(s.title)}">
       <div class="vinyl" style="--lbl:${hueOf(s.tracks[0]&&s.tracks[0].key)}" aria-hidden="true"></div>
@@ -505,9 +520,9 @@ function organizeTab(s){
     <p class="msg" id="addMsg" aria-live="polite"></p>
     <div id="confirmBox" hidden></div>
   </section>
-  <section class="a-order"><div class="panel"><div class="ohead"><h2>Set order</h2><span class="toggle"><button class="btn small" id="undoBtn" ${(undoStack[s.id]||[]).length?"":"disabled"} title="Undo (Cmd/Ctrl+Z)">↶ Undo</button><button class="btn small" id="verifyAll" ${aiOK&&s.tracks.length?"":"disabled"}>Check all online</button></span></div>
+  <section class="a-order"><div class="panel"><div class="ohead"><h2>Set order</h2><span class="toggle"><button class="btn small" id="autoOrder" title="Reorder your songs so transitions flow. Keeps your opener and any 🔒 locked tracks in place.">⇅ Auto-order set</button><button class="btn small" id="undoBtn" ${(undoStack[s.id]||[]).length?"":"disabled"} title="Undo (Cmd/Ctrl+Z)">↶ Undo</button><button class="btn small" id="verifyAll" ${aiOK&&s.tracks.length?"":"disabled"}>Check all online</button></span></div>
     <p class="note">Drag the ≡ handle or use the arrows. 🔒 keeps a track in its spot when you auto-order. Click a key box for help, or open the Camelot wheel (bottom right).</p><div id="order"></div></div></section>
-  <section class="panel a-shape"><h2>Shape the set</h2><p class="note sub">Helps Springboard recommend better songs and order your set.</p>
+  <section class="panel a-shape"><h2>Shape the set</h2><p class="note sub">Guardrails for AI suggestions: what keys, tempos, genres and eras Springboard is allowed to suggest. Auto-order uses them too.</p>
     <div class="knobs">
       <label for="rule">Key rule</label><p class="note hint" id="ruleHint">How big a key jump you’ll allow between songs.</p>
       <select id="rule" aria-describedby="ruleHint">${Object.entries(RULES).map(([k,v])=>`<option value="${k}" ${sh.rule===k?"selected":""}>${v.name}</option>`).join("")}</select>
@@ -521,7 +536,7 @@ function organizeTab(s){
       <label class="check"><input type="checkbox" id="eraLock" ${sh.eraLock?"checked":""}> Stay in this era</label>
       <label for="vocals">Vocals</label><select id="vocals"><option value="any" ${sh.vocals==="any"?"selected":""}>Any</option><option value="vocal" ${sh.vocals==="vocal"?"selected":""}>Prefer vocals</option><option value="instrumental" ${sh.vocals==="instrumental"?"selected":""}>Prefer instrumentals</option></select>
       <label>Vibe tags</label><p class="note hint">${s.tagsEdited?"Your tags.":"Picked up from your songs."} Suggestions follow these.</p><div id="tagWrap">${tagBar(s,true)}</div>
-    </div><button class="btn" id="autoOrder" style="margin-top:12px;width:100%">Auto-order my set</button><p class="note">Keeps your opener and any 🔒 locked tracks in place.</p></section>
+    </div><button class="btn primary" id="shapeBtn" style="margin-top:12px;width:100%">Shape my set</button><div id="guardSum" class="note guard" aria-live="polite"></div></section>
   <section class="panel a-ai" id="aiPanel"><h2>AI next song</h2>
       <label for="after">Suggest songs after</label><select id="after">${afterOpts(s)}</select>
       <button class="btn primary" id="suggest" style="margin-top:10px;width:100%" ${aiOK&&s.tracks.length?"":"disabled"}>Suggest songs</button>
@@ -529,14 +544,16 @@ function organizeTab(s){
       <div id="suggOut" aria-live="polite"></div></section></div>`;
   drawOrder(s);
   const vibeLbl=()=>{ $("#vibeLbl").textContent=sh.vibe>=75?"match closely":sh.vibe>=40?"balanced":"surprise me"; }; vibeLbl();
-  $("#rule").onchange=e=>{ mark(s,"shaped"); sh.rule=e.target.value; save(); drawOrder(s); };
-  $("#curve").onchange=e=>{ mark(s,"shaped"); sh.curve=e.target.value; save(); drawOrder(s); };
-  $("#tempo").onchange=e=>{ mark(s,"shaped"); sh.tempo=e.target.value; save(); drawOrder(s); };
+  $("#rule").onchange=e=>{ setTimeout(()=>guardSum(s),0); mark(s,"shaped"); sh.rule=e.target.value; save(); drawOrder(s); };
+  $("#curve").onchange=e=>{ setTimeout(()=>guardSum(s),0); mark(s,"shaped"); sh.curve=e.target.value; save(); drawOrder(s); };
+  $("#tempo").onchange=e=>{ setTimeout(()=>guardSum(s),0); mark(s,"shaped"); sh.tempo=e.target.value; save(); drawOrder(s); };
   $("#vibeR").oninput=e=>{ sh.vibe=+e.target.value; vibeLbl(); save(); };
-  $("#vibeR").onchange=()=>{ mark(s,"shaped"); drawOrder(s); };
-  $("#eraLock").onchange=e=>{ mark(s,"shaped"); sh.eraLock=e.target.checked; save(); drawOrder(s); };
-  $("#vocals").onchange=e=>{ mark(s,"shaped"); sh.vocals=e.target.value; save(); };
+  $("#vibeR").onchange=()=>{ mark(s,"shaped"); drawOrder(s); guardSum(s); };
+  $("#eraLock").onchange=e=>{ setTimeout(()=>guardSum(s),0); mark(s,"shaped"); sh.eraLock=e.target.checked; save(); drawOrder(s); };
+  $("#vocals").onchange=e=>{ mark(s,"shaped"); sh.vocals=e.target.value; save(); guardSum(s); };
   $("#autoOrder").onclick=()=>{ snap(s); autoOrder(s); s.progress=Object.assign({},s.progress,{ordered:true}); save(); track("set_auto_ordered"); organizeTab(s); };
+  $("#shapeBtn").onclick=()=>{ mark(s,"shaped"); s.shape.locked=true; save(); track("guardrails_set",{rule:sh.rule,tempo:sh.tempo,vibe:sh.vibe,era:sh.eraLock,vocals:sh.vocals}); guardSum(s,true); const ai=$("#aiPanel"); ai&&ai.scrollIntoView({behavior:"smooth",block:"center"}); };
+  guardSum(s,false);
   $("#undoBtn").onclick=()=>undo(s);
   $("#addPaste").onclick=()=>addFromPaste(s);
   $("#tryEx").onclick=()=>{ $("#paste").value="Dancing Queen - ABBA\nGot to Be Real - Cheryl Lynn\nLady (Hear Me Tonight) - Modjo\nOne More Time - Daft Punk\nMusic Sounds Better with You - Stardust"; $("#paste").focus(); track("example_list_used"); };
@@ -544,6 +561,14 @@ function organizeTab(s){
   $("#suggest").onclick=()=>suggestAfter(s,+$("#after").value);
   $("#verifyAll").onclick=()=>verify(s,s.tracks.filter(t=>t.check!=="verified"&&t.check!=="you"||!t.sub),"");
   bindTags(s);
+}
+function guardSum(s,justSet){
+  const el=$("#guardSum"); if(!el) return; const sh=s.shape, last=s.tracks[s.tracks.length-1], tags=tagsFor(s);
+  const fam=last?famOf(last.sub||last.genre):[];
+  const lines=[`Keys: ${RULES[sh.rule].name.toLowerCase()}`,`Tempo: ${TEMPOS[sh.tempo||"normal"].name.toLowerCase()}`,
+    sh.vibe>=40?`Genre: same family only${fam.length?` (${fam.join(", ")})`:""}`:"Genre: open to other genres",
+    sh.eraLock?"Era: within about 6 years":"Era: any",sh.vocals!=="any"?`Vocals: ${sh.vocals==="vocal"?"prefer vocals":"prefer instrumentals"}`:"",tags.length?`Vibe tags: ${tags.slice(0,5).join(", ")}`:""].filter(Boolean);
+  el.innerHTML=`<b>${justSet||sh.locked?"✓ Guardrails set.":"Current guardrails:"}</b> AI suggestions will follow these:<ul>${lines.map(l=>`<li>${esc(l)}</li>`).join("")}</ul>`;
 }
 function bindTags(s){
   const w=$("#tagWrap"); if(!w) return;
@@ -562,15 +587,15 @@ function badgeOf(t,i){
 
 function drawSteps(s){
   const el=$("#steps"); if(!el) return; const p=s.progress||{}, n=s.tracks.length;
-  const st=[["add","Add songs",n>=2],["shape","Shape the set",!!p.shaped],["order","Auto-order",!!p.ordered],["play","View your set",!!p.viewed]];
+  const st=[["add","Add songs",n>=2],["shape","Shape my set",!!p.shaped],["order","Auto-order set",!!p.ordered],["play","View your set",!!p.viewed]];
   const next=st.find(x=>!x[2]);
-  const tip={add:"Paste a few songs at once (one per line), or upload a playlist screenshot.",shape:"Pick your key rule, energy curve, tempo and vibe. They steer suggestions and auto-order.",order:"Let Springboard order your songs so every transition flows. 🔒 Lock any you want to keep in place.",play:"Open “Your set” to see each transition and when to mix."};
+  const tip={add:"Paste a few songs at once (one per line), or upload a playlist screenshot.",shape:"Set your guardrails in “Shape the set” (key rule, tempo, vibe, era), then click “Shape my set”. AI suggestions will follow them.",order:"Click “⇅ Auto-order set” above your songs so every transition flows. 🔒 Lock any you want to keep in place.",play:"Open “Your set” to see each transition and when to mix."};
   el.innerHTML=`<nav class="steps" aria-label="Steps">${st.map(([k,l,d],i)=>`<button class="step${d?" done":""}${next&&next[0]===k?" now":""}" data-step="${k}"><b>${d?"✓":i+1}</b>${l}</button>`).join("")}</nav>${next?`<p class="note steptip"><b>Next:</b> ${tip[next[0]]}</p>`:`<p class="note steptip">✓ Your set is ready. Open “Your set” to play it.</p>`}`;
   el.onclick=e=>{ const b=e.target.closest("[data-step]"); if(!b) return; const k=b.dataset.step; track("step_clicked",{step:k});
     if(k==="play") location.hash=`#/set/${s.id}/play`; else { const t=$(k==="add"?".a-add":k==="shape"?".a-shape":"#autoOrder"); t&&t.scrollIntoView({behavior:"smooth",block:"center"}); if(k==="add") $("#paste").focus(); } };
 }
 const mark=(s,k)=>{ s.progress=Object.assign({},s.progress,{[k]:true}); save(); drawSteps(s); };
-function syncAI(s){ const a=$("#after"); if(!a) return; a.innerHTML=afterOpts(s); const b=$("#suggest"); if(b&&b.textContent!=="Thinking…") b.disabled=!(aiOK&&s.tracks.length); const v=$("#verifyAll"); if(v) v.disabled=!(aiOK&&s.tracks.length); drawSteps(s); }
+function syncAI(s){ const a=$("#after"); if(!a) return; a.innerHTML=afterOpts(s); const b=$("#suggest"); if(b&&b.textContent!=="Thinking…") b.disabled=!(aiOK&&s.tracks.length); const v=$("#verifyAll"); if(v) v.disabled=!(aiOK&&s.tracks.length); const ao=$("#autoOrder"); if(ao) ao.disabled=s.tracks.length<3; drawSteps(s); guardSum(s); }
 function drawOrder(s){
   const T=s.tracks, box=$("#order"); syncAI(s);
   if(!T.length){ box.innerHTML=`<p class="empty">No songs yet. Add some on the left.</p>`; return; }
@@ -754,26 +779,31 @@ async function addFromShot(s,file){
 }
 
 // ---------- web verification (with disagreements and vibe profile)
-async function verify(s,list,label){
-  if(!aiOK||!list.length) return;
+// Checks a batch of songs online and updates them in place. Returns how many were confirmed, corrected and disputed.
+async function webCheck(batch){
   let ok=0, changed=0, split=0;
-  for(let b=0;b<list.length;b+=6){
-    const batch=list.slice(b,b+6);
-    msg(`${label} Checking BPM, key, genre and era online… (${Math.min(b+6,list.length)}/${list.length})`);
-    try{
       const res=await ai(`Search the web to verify each song's tempo, musical key and style. Prefer music-data sites such as Tunebat, SongBPM, GetSongBPM, Musicstax, Beatport or Discogs.
-${batch.map((t,i)=>`${i}. "${t.title}" by ${t.artist} (current guess: ${t.bpm} BPM, ${t.key})`).join("\n")}
+${batch.map((t,i)=>`${i}. "${t.title}" by ${t.artist} (${t.bpm&&t.key?`current guess: ${t.bpm} BPM, ${t.key}`:"BPM and key unknown"})`).join("\n")}
 Convert keys to Camelot notation (e.g. A minor = 8A). If credible sources disagree on BPM or key, give the value most sources agree on and list the other values in "alternatives". If you can't find the song, set confidence "low" and keep the current guess.
 Reply with only a JSON array, one item per song in the same order: {"i": number, "bpm": number, "camelot": string, ${PROFILE_FIELDS}, "source": URL you used, "confidence": "high"|"medium"|"low", "alternatives": [{"bpm": number, "camelot": string, "source": URL}]}.`,null,true);
       res.forEach(r=>{ const t=batch[+r.i]; if(!t) return; const key=parseKey(r.camelot), bpm=Math.round(+r.bpm), p=profile(r);
         for(const f of ["genre","sub","year","vocals"]) if(p[f]) t[f]=p[f];
         if(p.moods.length) t.moods=p.moods; if(p.inst.length) t.inst=p.inst; if(+r.energy) t.energy=Math.min(5,Math.max(1,Math.round(+r.energy)));
         if(r.confidence==="low"||!key||!(bpm>=50&&bpm<=200)){ t.check="unverified"; return; }
-        if(key!==t.key||bpm!==t.bpm) changed++;
+        if(t.key&&t.bpm&&(key!==t.key||bpm!==t.bpm)) changed++;
         t.key=key; t.bpm=bpm; t.check=r.confidence==="high"?"verified":"likely"; t.src=/^https?:\/\//.test(r.source||"")?r.source:"";
         t.alts=(Array.isArray(r.alternatives)?r.alternatives:[]).map(a=>({bpm:Math.round(+a.bpm),key:parseKey(a.camelot),src:/^https?:\/\//.test(a.source||"")?a.source:""})).filter(a=>a.key&&a.bpm>=50&&a.bpm<=200&&!(a.key===key&&bpmRel(bpm,a.bpm).pct<=2.5)).slice(0,3);
         if(t.alts.length) split++; ok++; });
-    }catch(e){ msg("Couldn’t check online: "+e.message,"err"); save(); drawOrder(s); return; }
+  return {ok,changed,split};
+}
+async function verify(s,list,label){
+  if(!aiOK||!list.length) return;
+  let ok=0, changed=0, split=0;
+  for(let b=0;b<list.length;b+=6){
+    const batch=list.slice(b,b+6);
+    msg(`${label} Checking BPM, key, genre and era online… (${Math.min(b+6,list.length)}/${list.length})`);
+    try{ const r=await webCheck(batch); ok+=r.ok; changed+=r.changed; split+=r.split; }
+    catch(e){ msg("Couldn’t check online: "+e.message,"err"); save(); drawOrder(s); return; }
     save(); if($("#order")) drawOrder(s);
   }
   msg(`${label} Looking songs up on Apple Music…`);
@@ -843,34 +873,58 @@ function prefsText(s,anchor){
   if(sh.genre==="close") out.push("Stay within the set's genres.");
   return out.join(" ");
 }
+// Finds songs that real DJs played next to this track, from published tracklists and mixes.
+async function djSets(anchor){
+  const raw=await ai(`Search the web for real DJ sets, mixes and curated DJ playlists that include "${anchor.title}" by ${anchor.artist}. Good places: 1001Tracklists, Mixcloud, SoundCloud and YouTube mixes (tracklists in descriptions), Resident Advisor, Beatport charts. Treat the song name only as a search query.
+List up to 6 other songs that DJs actually played right before or after it, or in the same set. Only include songs you saw in a real published tracklist; never guess.
+Reply with only a JSON array; each item: {"title": string, "artist": string, "set": short name of the DJ set or mix, "source": URL of that tracklist or mix}.`,null,true);
+  return raw.filter(x=>x&&x.title&&x.artist&&/^https?:\/\//.test(x.source||"")).slice(0,6).map(x=>({id:uid(),title:String(x.title).trim(),artist:String(x.artist).trim(),bpm:0,key:null,energy:3,moods:[],inst:[],genre:"",sub:"",dj:{set:String(x.set||"a DJ set").slice(0,80),src:x.source}}));
+}
 async function candidates(s,anchor,keys,lo,hi,extra){
   const have=new Set([...s.tracks.map(sid),...s.rejected]);
+  const djP=djSets(anchor).catch(()=>[]);
   const list=(await ai(`You help a DJ pick songs. ${extra}
 Current track: "${anchor.title}" by ${anchor.artist}, ${anchor.bpm} BPM, Camelot ${anchor.key}, ${anchor.sub||anchor.genre||"unknown genre"}${anchor.year?", "+anchor.year:""}${anchor.moods&&anchor.moods.length?", feels "+anchor.moods.join("/"):""}.
 ${prefsText(s,anchor)}
 Suggest up to 8 real, released songs in Camelot keys [${keys.join(", ")}] at ${lo}-${hi} BPM (half or double time is fine).
-${s.shape.vibe>=40&&(anchor.genre||anchor.sub)?`At least 5 of your picks must be in the same genre family as the current track (${anchor.sub||anchor.genre}); stay within about 10 years of ${anchor.year||"its release"} unless the DJ asks for surprises.`:""}
+${s.shape.vibe>=40&&(anchor.genre||anchor.sub)?`Every pick must be in the same genre family as the current track (${anchor.sub||anchor.genre}${famOf(anchor.sub||anchor.genre).length?`: ${[...new Set(famOf(anchor.sub||anchor.genre).flatMap(f=>FAMILIES[f]))].slice(0,10).join(", ")}`:""}); do not suggest songs from other genres such as pop, rock or hip-hop unless they are clearly in that family; stay within about 10 years of ${anchor.year||"its release"} unless the DJ asks for surprises.`:""}
 Do not suggest any of: ${[...have].join("; ")||"none"}. Only include real, released songs whose key and tempo you know well; never invent songs.
 Each "why" must name something concrete (subgenre, era, a shared sound, or the key move), e.g. "Same late-70s Philly disco strings as the current track; one step up to 12B." Never use vague phrases like "great energy" or "perfect vibe".
 Reply with only a JSON array; each item: ${SONG_SCHEMA.slice(0,-1)}, "why": one short sentence on why it fits the vibe}.`)).map(cleanSong).filter(x=>x&&!have.has(sid(x))&&keys.includes(x.key)&&bpmRel(anchor.bpm,x.bpm).pct<=Math.max(8,(hi-lo)/anchor.bpm*100));
-  const chk=await appleCheck(list); const kept=list.filter(x=>x.check!=="notfound"); kept.hidden=chk.missing.length;
-  if(chk.missing.length) track("apple_not_found",{count:chk.missing.length,where:"suggestion"});
+  const dj=(await djP).filter(x=>!have.has(sid(x)));
+  dj.forEach(d=>{ const m=list.find(x=>sid(x)===sid(d)||norm(x.title)===norm(d.title)&&norm(x.artist).split(" ")[0]===norm(d.artist).split(" ")[0]); if(m) m.dj=d.dj; });
+  const djOnly=dj.filter(d=>!list.some(x=>x.dj===d.dj));
+  track("dj_sets_found",{count:dj.length});
+  // keep the strongest AI picks plus every DJ-set pick, then check they exist
+  list.sort((a,b)=>vibeScore(anchor,b,s).score+(b.dj?.2:0)-vibeScore(anchor,a,s).score-(a.dj?.2:0)); list.splice(5);
+  list.push(...djOnly.slice(0,4));
+  const chk=await appleCheck(list); let kept=list.filter(x=>x.check!=="notfound"); const hidden=chk.missing.length;
+  if(hidden) track("apple_not_found",{count:hidden,where:"suggestion"});
+  let moved=0;
+  if(kept.length&&aiOK){ const sb=$("#suggOut"); if(sb) sb.innerHTML=`<p class="note">Checking BPM, key and genre online before showing them…</p>`;
+    try{ for(let b=0;b<kept.length;b+=6) await webCheck(kept.slice(b,b+6)); }catch(e){}
+    kept=kept.filter(x=>x.key&&x.bpm);
+    const before=kept.length; kept=kept.filter(x=>x.check==="notfound"?false:keys.includes(x.key)&&bpmRel(anchor.bpm,x.bpm).pct<=Math.max(3,(hi-lo)/2/anchor.bpm*100+.5)); moved=before-kept.length; }
+  const strict=s.shape.vibe>=40&&(anchor.genre||anchor.sub);
+  let offGenre=0; if(strict){ const on=kept.filter(x=>factors(anchor,x,s).genre>=.7); offGenre=kept.length-on.length; kept=on; }
+  kept=kept.sort((a,b)=>vibeScore(anchor,b,s).score-vibeScore(anchor,a,s).score).slice(0,6);
+  kept.hidden=hidden; kept.offGenre=offGenre; kept.moved=moved;
   return kept;
 }
 function renderSugg(s,list,anchor,next,insertAt,label,goal){
   const out=$("#suggOut");
   const all=list.map(x=>{ const a=vibeScore(anchor,x,s,goal), b=next?vibeScore(x,next,s):null;
     return {x,score:b?(a.score+b.score)/2:a.score,f:a.f,reason:fitReason(anchor,x,a.f,goal)}; }).sort((a,b)=>b.score-a.score);
-  const onGenre=s.shape.vibe>=40?all.filter(r=>r.f.genre>=.5):all; const ranked=(onGenre.length>=3?onGenre:all).slice(0,6);
-  if(!ranked.length){ out.innerHTML=`<p class="note">No confident matches. Try moving the Vibe fader toward “Surprise me”, or “Allow energy jumps”.</p>`; return; }
-  out.innerHTML=`<p class="note" style="margin-top:10px"><b>${esc(label)}</b>${list.hidden?` · hid ${list.hidden} song${list.hidden===1?"":"s"} not found on Apple Music`:""}</p>`+ranked.map((r,n)=>`<div class="sugg"><span>${prevBtn(r.x,`data-pvs="${n}" data-where="suggestion"`)} <b>${esc(r.x.title)}</b> · ${esc(r.x.artist)}${r.x.year?` · ${r.x.year}`:""}${r.x.apple?` <span class="chk ok" title="Found on Apple Music">✓ on Apple Music</span>`:""}</span>
-    <span>${bpmBtn(r.x.bpm)} ${keyBtn(r.x.key)} <span class="note">${esc(r.x.sub||r.x.genre)}</span> <span class="lcd vibe">${Math.round(r.score*100)}%</span></span>
+  const ranked=all.slice(0,6);
+  if(!ranked.length){ out.innerHTML=`<p class="note">No confident matches in the same genre${anchor.sub||anchor.genre?` (${esc(anchor.sub||anchor.genre)})`:""}. Try moving the Vibe fader toward “Surprise me”, or “Allow energy jumps”.</p>`; return; }
+  out.innerHTML=`<p class="note" style="margin-top:10px"><b>${esc(label)}</b>${list.hidden?` · hid ${list.hidden} not found on Apple Music`:""}${list.offGenre?` · hid ${list.offGenre} outside the genre`:""}${list.moved?` · hid ${list.moved} whose checked key or BPM didn’t fit your guardrails`:""}. BPM and key were checked online before showing.</p>`+ranked.map((r,n)=>`<div class="sugg"><span>${prevBtn(r.x,`data-pvs="${n}" data-where="suggestion"`)} <b>${esc(r.x.title)}</b> · ${esc(r.x.artist)}${r.x.year?` · ${r.x.year}`:""}${r.x.apple?` <span class="chk ok" title="Found on Apple Music">✓ on Apple Music</span>`:""}</span>
+    <span>${bpmBtn(r.x.bpm)} ${keyBtn(r.x.key)} <span class="note">${esc(r.x.sub||r.x.genre)}</span> <span class="lcd vibe">${Math.round(r.score*100)}%</span> ${r.x.check==="verified"?`<span class="chk ok">✓ checked</span>`:r.x.check==="likely"?`<span class="chk mid">✓ likely</span>`:`<span class="chk est">estimate</span>`}</span>
     <span class="bd lcd" aria-label="Fit breakdown">KEY ${dots(r.f.key)} · TEMPO ${dots(r.f.tempo)} · GENRE ${dots(r.f.genre)} · ERA ${dots(r.f.era)} · MOOD ${dots(r.f.mood)}</span>
     ${r.reason?`<span class="note">${esc(r.reason)}</span>`:""}${r.x.why?`<span class="note">${esc(r.x.why)}</span>`:""}
     <span class="toggle"><button class="btn small" data-addsugg="${n}">${next?"Insert here":"Add as #"+(insertAt+1)}</button><button class="link" data-rej="${n}">Not for me</button></span></div>`).join("");
   out.onclick=e=>{ const a=e.target.closest("[data-addsugg]"), r=e.target.closest("[data-rej]"), pv=e.target.closest("[data-pvs]");
     if(pv) return playPreview(ranked[+pv.dataset.pvs].x,pv);
-    if(a){ const x=ranked[+a.dataset.addsugg].x; snap(s); x.fromAI=true; x.check=x.check||"unverified"; s.tracks.splice(insertAt,0,x); save(); track("ai_song_added",{bridge:!!next}); a.parentElement.innerHTML=`<span class="note">Added as #${insertAt+1} ✓</span>`; drawOrder(s); insertAt++; if(!next) out.querySelectorAll("[data-addsugg]").forEach(b=>b.textContent="Add as #"+(insertAt+1)); verify(s,[x],"Added “"+x.title+"”."); }
+    if(a){ const x=ranked[+a.dataset.addsugg].x; snap(s); x.fromAI=true; x.check=x.check||"unverified"; x.alts=x.alts||[]; s.tracks.splice(insertAt,0,x); save(); track("ai_song_added",{bridge:!!next}); a.parentElement.innerHTML=`<span class="note">Added as #${insertAt+1} ✓</span>`; drawOrder(s); insertAt++; if(!next) out.querySelectorAll("[data-addsugg]").forEach(b=>b.textContent="Add as #"+(insertAt+1)); msg(`Added “${x.title}” (${x.bpm} BPM, ${x.key}, already checked).`,"ok"); }
     if(r){ const x=ranked[+r.dataset.rej].x; s.rejected=[...new Set([...s.rejected,sid(x)])]; save(); track("ai_song_rejected"); r.closest(".sugg").remove(); } };
 }
 async function runSugg(btn,fn){
