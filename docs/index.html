@@ -181,7 +181,7 @@
 
       <h3>2. Scope & Explicit Non-Goals</h3>
       <ul>
-        <li><strong>In Scope (Core Workflow):</strong> Name a set → add songs (paste or screenshot) → confirm each song against Apple Music, with Deezer, YouTube and SoundCloud as fallbacks for remixes → BPM, key and vibe filled in and checked online → shape the set (key rule, energy curve, tempo, vibe) → auto-order → view the set with transition tips and 30-second previews.</li>
+        <li><strong>In Scope (Core Workflow):</strong> Name a set → add songs (paste or screenshot) → confirm each song against Apple Music, with Deezer, YouTube and SoundCloud as fallbacks for remixes → BPM, key and vibe filled in and checked online → set guardrails in “Shape the set” (key rule, tempo, genre family, era, vibe) → get AI suggestions that follow them, backed by real DJ tracklists → auto-order the set → view the set with transition tips and 30-second previews.</li>
         <li><strong>Out of Scope #1:</strong> It doesn’t mix or play full tracks; it plans the set and plays short previews only.</li>
         <li><strong>Out of Scope #2:</strong> It doesn’t control Spotify, Rekordbox or DJ hardware; sets export as a file or a copyable track list.</li>
         <li><strong>Out of Scope #3:</strong> It doesn’t analyze audio files for BPM or key, and there are no accounts or shared sets: each person’s sets stay in their own browser.</li>
@@ -190,7 +190,7 @@
       <h3>3. How It Works Under the Hood & Riskiest Assumption</h3>
       <p><strong>Riskiest Assumption:</strong> Without Spotify’s audio data, can an AI plus public music catalogs give BPM, key and song suggestions accurate enough for a DJ to trust? Build 4 showed that the AI alone invents songs and gets details wrong, so Springboard now confirms every song against real catalogs before the AI fills in details, and checks the results online.</p>
       <p><strong>Simple Architecture (final):</strong> Browser app (sets saved in the browser) → song lookup on Apple Music and Deezer directly from the browser (free, no keys) → my Python server on Render (rate limits, size checks, keeps keys secret) → OpenRouter (GPT-4o mini for details and suggestions, with web search to verify and to find SoundCloud links) and the YouTube Data API → results back to the app, with previews streamed from Apple, Deezer, YouTube or SoundCloud.</p>
-      <p><strong>Hosting, data & security:</strong> Hosted on Render’s free tier at <a href="https://dj-app-6xjr.onrender.com/app/">https://dj-app-6xjr.onrender.com/app/</a>. No database and no sign-in. The OpenRouter and YouTube keys live only in Render’s environment settings (the YouTube key is restricted to the YouTube Data API). The server allows 20 AI requests per visitor per 10 minutes and 300 per day, and the OpenRouter key has a hard spending cap. Full audit in <a href="https://github.com/building-with-ai-f26/add437-springboard/blob/main/SECURITY.md">SECURITY.md</a>.</p>
+      <p><strong>Hosting, data & security:</strong> Hosted on Render’s free tier at <a href="https://dj-app-6xjr.onrender.com/app/">https://dj-app-6xjr.onrender.com/app/</a>. No database and no sign-in. The OpenRouter and YouTube keys live only in Render’s environment settings (the YouTube key is restricted to the YouTube Data API). The server allows 30 AI requests per visitor per 10 minutes and 300 per day, and the OpenRouter key has a hard spending cap. Full audit in <a href="https://github.com/building-with-ai-f26/add437-springboard/blob/main/SECURITY.md">SECURITY.md</a>.</p>
 
       <h3>PRD v4: what testing changed</h3>
       <ul>
@@ -202,9 +202,10 @@
 
       <h3>Final PRD (Build 5): what happened to the PRD v4 priorities</h3>
       <ul>
-        <li><strong>Verify before adding: shipped.</strong> A new “Confirm your songs” step shows real catalog matches for each line, with previews, before anything is added. AI suggestions are looked up on Apple Music first, and ones that can’t be found are hidden.</li>
+        <li><strong>Verify before adding: shipped.</strong> A new “Confirm your songs” step shows real catalog matches for each line, with previews, before anything is added. AI suggestions are looked up on Apple Music and their BPM and key are checked online <em>before</em> they’re shown, so values no longer change after you add one. Ones that can’t be found, or fall outside the set’s genre family, are hidden.</li>
         <li><strong>Never invent songs: shipped.</strong> Typing just an artist now lists that artist’s real songs to pick from instead of making one up. Lines with no match anywhere are skipped, and any song no catalog can find is flagged “not found: may not exist”.</li>
         <li><strong>Remixes and edits: shipped.</strong> If Apple Music doesn’t have a track, Springboard searches Deezer, YouTube and SoundCloud.</li>
+        <li><strong>Suggestions DJs actually play: shipped.</strong> Suggestions now stay in the track’s genre family and include songs found next to it in real published DJ sets and mixes (★, with a link to the tracklist). “Shape my set” sets the guardrails the AI must follow; “Auto-order set” is a separate button.</li>
         <li><strong>Hear before you add: shipped.</strong> ▶ previews on every song and suggestion (30-second clips from Apple Music or Deezer, or the YouTube or SoundCloud player).</li>
         <li><strong>Guide the workflow: shipped in Build 4</strong> (name-your-set card, step guide, example list).</li>
         <li><strong>Still to do:</strong> a dedicated BPM/key data source (for example the GetSongBPM API) instead of AI estimates checked by web search; touch-friendly drag on phones; and a “play mode” for the DJ booth.</li>
@@ -218,7 +219,7 @@
         </div>
         <div class="stat-box">
           <div class="stat-label">Est. Cost Per User Run</div>
-          <div class="stat-value">≈ $0.05 to build a 10-song set (AI details + online checks + a few suggestions). Song lookups and previews are free; a SoundCloud search adds ≈ $0.02.</div>
+          <div class="stat-value">≈ $0.05 to add and check 10 songs; ≈ $0.06 per “Suggest songs” click (AI picks + DJ-set search + online checks). Song lookups and previews are free; a SoundCloud search adds ≈ $0.02.</div>
         </div>
         <div class="stat-box">
           <div class="stat-label">User Evidence</div>
