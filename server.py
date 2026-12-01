@@ -8,7 +8,7 @@ Local:  python3 server.py   then open http://localhost:8000/app/
 Render: start command `python3 server.py`; set OPENROUTER_API_KEY in Render's
         Environment settings (Render provides PORT automatically).
 """
-import json, os, re, time, threading, urllib.request, urllib.error
+import json, os, re, time, threading, urllib.request, urllib.error, urllib.parse
 from collections import defaultdict, deque
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -26,6 +26,7 @@ def load_env():
 load_env()
 KEY = os.environ.get("OPENROUTER_API_KEY", "")
 MODEL = os.environ.get("OPENROUTER_MODEL", "openai/gpt-4o-mini")
+YT_KEY = os.environ.get("YOUTUBE_API_KEY", "")  # optional: enables YouTube search
 PORT = int(os.environ.get("PORT", "8000"))
 HOST = "0.0.0.0" if os.environ.get("PORT") else "127.0.0.1"  # public only on the host
 
@@ -86,8 +87,31 @@ class Handler(SimpleHTTPRequestHandler):
 
     def do_GET(self):
         if self.path == "/api/health":
-            return self.send_json(200 if key_ok() else 503, {"ok": key_ok()})
+            return self.send_json(200 if key_ok() else 503, {"ok": key_ok(), "yt": bool(YT_KEY)})
+        if self.path.startswith("/api/yt?"):
+            return self.youtube()
         return super().do_GET()
+
+    def youtube(self):
+        if not YT_KEY:
+            return self.send_json(503, {"error": "YouTube search isn't set up."})
+        limited = rate_limited(self.client_ip())
+        if limited:
+            return self.send_json(429, {"error": limited})
+        q = urllib.parse.parse_qs(urllib.parse.urlparse(self.path).query).get("q", [""])[0][:150].strip()
+        if not q:
+            return self.send_json(400, {"error": "bad request"})
+        url = "https://www.googleapis.com/youtube/v3/search?" + urllib.parse.urlencode(
+            {"part": "snippet", "type": "video", "videoCategoryId": "10", "maxResults": 4, "q": q, "key": YT_KEY})
+        try:
+            with urllib.request.urlopen(url, timeout=20) as r:
+                data = json.load(r)
+        except Exception as e:
+            print("YouTube error:", e)
+            return self.send_json(502, {"error": "YouTube search failed."})
+        items = [{"id": it["id"]["videoId"], "title": it["snippet"]["title"], "channel": it["snippet"]["channelTitle"],
+                  "year": it["snippet"].get("publishedAt", "")[:4]} for it in data.get("items", []) if it.get("id", {}).get("videoId")]
+        return self.send_json(200, {"result": items})
 
     def do_POST(self):
         if self.path != "/api/ai":
