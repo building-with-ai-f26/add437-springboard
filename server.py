@@ -31,7 +31,7 @@ PORT = int(os.environ.get("PORT", "8000"))
 HOST = "0.0.0.0" if os.environ.get("PORT") else "127.0.0.1"  # public only on the host
 
 # --- Safety limits (see SECURITY.md)
-PER_VISITOR = 20          # AI requests per visitor...
+PER_VISITOR = 30          # AI requests per visitor...
 WINDOW = 10 * 60          # ...per 10 minutes
 DAILY_TOTAL = 300         # AI requests per day across everyone (spend backstop)
 MAX_BODY = 4_000_000      # bytes; a shrunk screenshot is well under this
