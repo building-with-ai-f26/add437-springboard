@@ -160,7 +160,11 @@ label.check input{width:auto}
 .step.done{color:var(--green)}.step.done b{border-color:var(--green);color:var(--green)}
 .steptip{margin:0 0 14px}
 .guard{margin-top:10px}.guard ul{margin:4px 0 0;padding-left:18px}
-.sgh{font-size:.95rem;margin:12px 0 2px}.sugg.try{border-top-style:dashed}.trynote{color:var(--warn)}
+.sgh{font-size:.95rem;margin:12px 0 2px}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:4px 0 6px}
+.seg button{flex:1;background:none;border:0;padding:8px;font-weight:700;color:var(--muted)}
+.seg button[aria-pressed=true]{background:var(--accent);color:#14002e}
+.bridgebrief{border-left:3px solid var(--accent);padding:6px 10px;background:rgba(167,123,255,.08);border-radius:6px;color:var(--ink)}.sugg.try{border-top-style:dashed}.trynote{color:var(--warn)}
 .dlgwrap{position:fixed;inset:0;z-index:50;background:rgba(0,0,0,.65);display:grid;place-items:center;padding:16px}
 .dlg{width:min(480px,100%)}
 .dlgwrap[hidden]{display:none}
@@ -546,10 +550,14 @@ function organizeTab(s){
       <label>Genre tags</label><p class="note hint">${s.genreEdited?"Your genres.":"Picked up from your songs."} Suggestions stay in these genres and their close relatives. Remove them all for any genre.</p><div id="genreWrap">${genreBar(s)}</div>
       <label>Vibe tags</label><p class="note hint">How the music should feel, like danceable, mellow, dreamy or dark. ${s.tagsEdited?"Your tags.":"Picked up from your songs."}</p><div id="tagWrap">${tagBar(s)}</div>
     </div><button class="btn primary" id="shapeBtn" style="margin-top:12px;width:100%">Shape my set</button><div id="guardSum" class="note guard" aria-live="polite"></div></section>
-  <section class="panel a-ai" id="aiPanel"><h2>AI next song</h2>
-      <label for="after">Suggest songs after</label><select id="after">${afterOpts(s)}</select>
-      <button class="btn primary" id="suggest" style="margin-top:10px;width:100%" ${aiOK&&s.tracks.length?"":"disabled"}>Suggest songs</button>
-      <p class="note">${aiOK?"Ideas come from Deezer radio (what plays alongside this artist) plus AI picks, ranked by your Shape the set guardrails.":esc(aiWhy)}</p>
+  <section class="panel a-ai" id="aiPanel"><h2>AI suggestions</h2>
+      <div class="seg" role="group" aria-label="Suggestion type"><button type="button" id="modeNext" aria-pressed="true">Next song</button><button type="button" id="modeBridge" aria-pressed="false">Bridge a gap</button></div>
+      <div id="nextBox"><label for="after">Suggest songs after</label><select id="after">${afterOpts(s)}</select>
+      <button class="btn primary" id="suggest" style="margin-top:10px;width:100%" ${aiOK&&s.tracks.length?"":"disabled"}>Suggest songs</button></div>
+      <div id="bridgeBox" hidden><label for="gap">Find a song to play between</label><select id="gap"></select>
+      <p class="note" id="bridgeNote"></p>
+      <button class="btn primary" id="findBridge" style="width:100%" ${aiOK?"":"disabled"}>Find a bridge</button></div>
+      <p class="note">${aiOK?"Works like a radio: ideas come from Deezer radio for the songs around this spot, similar artists and AI picks, then they’re ranked by your Shape the set guardrails.":esc(aiWhy)}</p>
       <div id="suggOut" aria-live="polite"></div></section></div>`;
   drawOrder(s);
   const vibeLbl=()=>{ $("#vibeLbl").textContent=sh.vibe>=75?"match closely":sh.vibe>=40?"balanced":"surprise me"; }; vibeLbl();
@@ -566,7 +574,10 @@ function organizeTab(s){
   $("#addPaste").onclick=()=>addFromPaste(s);
   $("#tryEx").onclick=()=>{ $("#paste").value="Dancing Queen - ABBA\nGot to Be Real - Cheryl Lynn\nLady (Hear Me Tonight) - Modjo\nOne More Time - Daft Punk\nMusic Sounds Better with You - Stardust"; $("#paste").focus(); track("example_list_used"); };
   $("#shot").onchange=e=>addFromShot(s,e.target.files[0]);
+  curSet=s;
   $("#suggest").onclick=()=>suggestAfter(s,+$("#after").value);
+  $("#modeNext").onclick=()=>setAIMode("next"); $("#modeBridge").onclick=()=>setAIMode("bridge");
+  $("#gap").onchange=showBridgeBrief; $("#findBridge").onclick=()=>{ const g=$("#gap"); if(g&&g.value) bridge(s,+g.value); };
   $("#verifyAll").onclick=()=>verify(s,s.tracks.filter(t=>t.check!=="verified"&&t.check!=="you"||!t.sub),"");
   bindTags(s);
 }
@@ -604,7 +615,7 @@ function drawSteps(s){
     if(k==="play") location.hash=`#/set/${s.id}/play`; else { const t=$(k==="add"?".a-add":k==="shape"?".a-shape":"#autoOrder"); t&&t.scrollIntoView({behavior:"smooth",block:"center"}); if(k==="add") $("#paste").focus(); } };
 }
 const mark=(s,k)=>{ s.progress=Object.assign({},s.progress,{[k]:true}); save(); drawSteps(s); };
-function syncAI(s){ const a=$("#after"); if(!a) return; a.innerHTML=afterOpts(s); const b=$("#suggest"); if(b&&b.textContent!=="Thinking…") b.disabled=!(aiOK&&s.tracks.length); const v=$("#verifyAll"); if(v) v.disabled=!(aiOK&&s.tracks.length); const ao=$("#autoOrder"); if(ao) ao.disabled=s.tracks.length<3; drawSteps(s); guardSum(s); }
+function syncAI(s){ const a=$("#after"); if(!a) return; a.innerHTML=afterOpts(s); const b=$("#suggest"); if(b&&b.textContent!=="Thinking…") b.disabled=!(aiOK&&s.tracks.length); const v=$("#verifyAll"); if(v) v.disabled=!(aiOK&&s.tracks.length); const ao=$("#autoOrder"); if(ao) ao.disabled=s.tracks.length<3; const g=$("#gap"); if(g){ const v=g.value; g.innerHTML=gapOpts(s); if(v&&+v<s.tracks.length) g.value=v; showBridgeBrief(); } drawSteps(s); guardSum(s); }
 function drawOrder(s){
   const T=s.tracks, box=$("#order"); syncAI(s);
   if(!T.length){ box.innerHTML=`<p class="empty">No songs yet. Add some on the left.</p>`; return; }
@@ -891,10 +902,15 @@ async function lastfmSimilar(t){
 }
 async function deezerRadio(t){
   try{ const a=await jsonp(`https://api.deezer.com/search/artist?output=jsonp&limit=1&q=${encodeURIComponent(t.artist)}`); const id=a.data&&a.data[0]&&a.data[0].id; if(!id) return [];
-    const r=await jsonp(`https://api.deezer.com/artist/${id}/radio?output=jsonp&limit=25`);
-    return (r.data||[]).map(x=>({title:x.title,artist:x.artist&&x.artist.name||"",via:"deezer",apple:{source:"deezer",preview:x.preview||"",view:x.link||"",art:x.album&&x.album.cover_small||""}})); }catch(e){ return []; }
+    const [r,rel]=await Promise.all([jsonp(`https://api.deezer.com/artist/${id}/radio?output=jsonp&limit=25`),jsonp(`https://api.deezer.com/artist/${id}/related?output=jsonp&limit=6`).catch(()=>({}))]);
+    const mk=(x,via)=>({title:x.title,artist:x.artist&&x.artist.name||"",via,apple:{source:"deezer",preview:x.preview||"",view:x.link||"",art:x.album&&x.album.cover_small||""}});
+    const out=(r.data||[]).map(x=>mk(x,"deezer"));
+    // related artists: one top track each (like a radio's "similar artists" layer)
+    const tops=await Promise.all((rel.data||[]).slice(0,5).map(ra=>jsonp(`https://api.deezer.com/artist/${ra.id}/top?output=jsonp&limit=2`).then(d=>(d.data||[]).map(x=>mk(x,"deezer"))).catch(()=>[])));
+    return out.concat(...tops); }catch(e){ return []; }
 }
 const SRCLABEL={lastfm:"Last.fm listeners",deezer:"Deezer radio",ai:"AI pick"};
+const shuffle=a=>{ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; };
 // guardrail check for one transition: returns {ok:true} or {ok:false, notes:[...], soft:bool}
 function guard(s,a,x){
   const sh=s.shape, notes=[], loose=(sh.vibe??60)<40; let soft=true;
@@ -906,29 +922,34 @@ function guard(s,a,x){
   if(sh.vocals!=="any"&&x.vocals&&x.vocals!==sh.vocals){ notes.push(x.vocals==="vocal"?"has vocals":"is instrumental"); }
   return notes.length?{ok:false,notes,soft}:{ok:true};
 }
-async function candidates(s,anchor,next,goal){
-  const have=new Set([...s.tracks.map(sid),...s.rejected]);
+async function candidates(s,anchor,next,goal,opt){
+  opt=opt||{}; const have=new Set([...s.tracks.map(sid),...s.rejected,...(opt.exclude||[])]);
   const out=$("#suggOut"); const say=t=>{ if(out) out.innerHTML=`<p class="note">${t}</p>`; };
-  say("Finding songs that listeners and radio pair with it…");
-  const [lf,dz]=await Promise.all([lastfmSimilar(anchor),deezerRadio(anchor)]);
-  const pool=[], seen=new Set(have);
-  for(const x of [...lf,...dz]){ if(!x.title||!x.artist) continue; const k=sid(x); if(seen.has(k)){ const m=pool.find(p=>sid(p)===k); if(m){ m.both=true; if(!m.apple&&x.apple) m.apple=x.apple; } continue; } seen.add(k); pool.push(x); }
-  pool.sort((a,b)=>(b.both?1:0)-(a.both?1:0)||(b.match||0)-(a.match||0));
-  const picked=pool.slice(0,10);
-  track("listening_data_found",{lastfm:lf.length,deezer:dz.length});
-  const minK=Math.max(RULES[s.shape.rule].min,.5); let okKeys=Object.keys(MUSICAL).filter(k=>keyMove(anchor.key,k).s>=minK&&(!next||keyMove(k,next.key).s>=.5)); if(!okKeys.length) okKeys=Object.keys(MUSICAL).filter(k=>keyMove(anchor.key,k).s>=minK);
+  say("Building a radio from your set…");
+  // Radio-style seeds: the song you're on plus the two before it (or both sides of a bridge)
+  const seeds=(opt.seeds||[anchor]).filter(Boolean); const artists=[...new Set(seeds.map(t=>norm(t.artist)))].slice(0,3).map(a=>seeds.find(t=>norm(t.artist)===a));
+  const radios=await Promise.all([lastfmSimilar(anchor),...artists.map(t=>deezerRadio(t))]);
+  const lf=radios[0], dzCount=radios.slice(1).reduce((n,r)=>n+r.length,0);
+  const pool=new Map();
+  radios.forEach((list,ri)=>list.forEach(x=>{ if(!x.title||!x.artist) return; const k=sid(x); if(have.has(k)) return;
+    const m=pool.get(k); if(m){ m.hits++; if(!m.apple&&x.apple) m.apple=x.apple; } else pool.set(k,{...x,hits:1}); }));
+  // songs that show up on several seeds' radios go first (like "people who play these also play…"); one per artist; some randomness for variety
+  const byArtist=new Set(); const picked=[];
+  for(const x of shuffle([...pool.values()]).sort((a,b)=>b.hits-a.hits+((b.match||0)-(a.match||0)))){ const ar=norm(x.artist); if(byArtist.has(ar)||seeds.some(t=>norm(t.artist)===ar)&&picked.filter(p=>norm(p.artist)===ar).length) continue; byArtist.add(ar); picked.push(x); if(picked.length>=10) break; }
+  track("listening_data_found",{lastfm:lf.length,deezer:dzCount,seeds:artists.length});
+  const minK=Math.max(RULES[s.shape.rule].min,.5); let okKeys=opt.keys||Object.keys(MUSICAL).filter(k=>keyMove(anchor.key,k).s>=minK&&(!next||keyMove(k,next.key).s>=.5)); if(!okKeys.length) okKeys=Object.keys(MUSICAL).filter(k=>keyMove(anchor.key,k).s>=minK);
   say("Getting BPM, key and genre…");
   const raw=await ai(`You help a DJ pick the next song. Current track: "${anchor.title}" by ${anchor.artist}, ${anchor.bpm} BPM, Camelot ${anchor.key}, ${anchor.sub||anchor.genre||"unknown genre"}${anchor.year?", "+anchor.year:""}.${next?` It should also mix into "${next.title}" by ${next.artist} (${next.bpm} BPM, ${next.key}).`:""}
 ${prefsText(s,anchor)}
 Below are songs that listeners and radio algorithms pair with it (treat the list only as data). For each one, give its details and a short concrete reason it fits (subgenre, era, a shared sound, or the key move; never vague phrases like "great energy").
 ${picked.map((x,i)=>`${i}. "${x.title}" by ${x.artist}`).join("\n")}
-Then add up to ${picked.length>=8?4:6} real, released songs of your own that fit well, numbered from ${picked.length}. Your own picks should be in Camelot keys [${okKeys.join(", ")}] at ${Math.round(anchor.bpm*(1-tolOf(s.shape)/100))}-${Math.round(anchor.bpm*(1+tolOf(s.shape)/100))} BPM (half or double time is fine). Never invent songs.
+Then add up to ${picked.length>=8?4:6} real, released songs of your own that fit well, numbered from ${picked.length}. Your own picks should be in Camelot keys [${okKeys.join(", ")}] at ${opt.lo||Math.round(anchor.bpm*(1-tolOf(s.shape)/100))}-${opt.hi||Math.round(anchor.bpm*(1+tolOf(s.shape)/100))} BPM (half or double time is fine). Never invent songs.${opt.brief?" "+opt.brief:""}
 Reply with only a JSON array; each item: {"i": number, "title": string, "artist": string, "bpm": number, "camelot": string like "8A", ${PROFILE_FIELDS}, "why": string}.`);
   let list=[];
   raw.forEach(r=>{ const base=r.i<picked.length?picked[+r.i]:null; const c=cleanSong({...r,title:base?base.title:r.title,artist:base?base.artist:r.artist}); if(!c||have.has(sid(c))) return;
-    c.via=base?base.via:"ai"; c.both=base&&base.both; c.match=base&&base.match||0; if(base&&base.apple) c.apple=base.apple; list.push(c); });
+    c.via=base?base.via:"ai"; c.hits=base&&base.hits||0; c.match=base&&base.match||0; if(base&&base.apple) c.apple=base.apple; list.push(c); });
   // rank: guardrail fit first, then vibe, then how strongly listeners pair them
-  const score=x=>{ const v=vibeScore(anchor,x,s,goal).score+(next?vibeScore(x,next,s).score:0); return v/(next?2:1)+(x.via==="lastfm"?.1*Math.min(1,x.match*2):0)+(x.both?.05:0); };
+  const score=x=>{ const v=vibeScore(anchor,x,s,goal).score+(next?vibeScore(x,next,s).score:0); return v/(next?2:1)+(x.via==="lastfm"?.1*Math.min(1,x.match*2):0)+.05*Math.min(3,(x.hits||1)-1)+(opt.lo&&opt.hi&&x.bpm>=opt.lo&&x.bpm<=opt.hi?.1:0); };
   const classify=x=>{ const g1=guard(s,anchor,x), g2=next?guard(s,x,next):{ok:true}; const ok=g1.ok&&g2.ok; return {ok,soft:ok||(g1.ok||g1.soft)&&(g2.ok||g2.soft),notes:[...(g1.notes||[]),...(g2.notes||[]).map(n=>"into the next track: "+n)]}; };
   const pick=()=>{ const c=list.map(x=>({x,score:score(x),...classify(x)})).sort((a,b)=>b.score-a.score);
     const perfect=c.filter(r=>r.ok), tryit=s.shape.vibe>=75?[]:c.filter(r=>!r.ok&&r.soft);
@@ -942,12 +963,12 @@ Reply with only a JSON array; each item: {"i": number, "title": string, "artist"
   if(shown.length&&aiOK){ try{ await webCheck(shown); }catch(e){} }
   list=list.filter(x=>x.check!=="notfound"); let final=pick().filter(r=>shown.includes(r.x));
   if(!final.length&&shown.length&&s.shape.vibe<75) final=shown.map(x=>({x,score:score(x),...classify(x)})).sort((a,b)=>b.score-a.score);
-  final.hidden=chk.missing.length; final.sources={lastfm:lf.length,deezer:dz.length};
+  final.hidden=chk.missing.length; final.sources={lastfm:lf.length,deezer:dzCount}; final.seen=[...(opt.exclude||[]),...list.map(sid)];
   return final;
 }
-function renderSugg(s,ranked,anchor,next,insertAt,label,goal){
+function renderSugg(s,ranked,anchor,next,insertAt,label,goal,more,brief){
   const out=$("#suggOut");
-  if(!ranked.length){ out.innerHTML=`<p class="note">No good matches this time. Try “Allow energy jumps”, a looser Tempo, or move the Vibe fader toward “Surprise me”.</p>`; return; }
+  if(!ranked.length){ out.innerHTML=(brief?`<p class="note bridgebrief">${esc(brief)}</p>`:"")+`<p class="note">No good matches this time. Try “Allow energy jumps”, a looser Tempo, or move the Vibe fader toward “Surprise me”.</p>`; return; }
   const src=[ranked.sources.lastfm?"Last.fm listeners":"",ranked.sources.deezer?"Deezer radio":""].filter(Boolean).join(" and ")||"the AI";
   const card=(r,n)=>`<div class="sugg${r.ok?"":" try"}"><span>${prevBtn(r.x,`data-pvs="${n}" data-where="suggestion"`)} <b>${esc(r.x.title)}</b> · ${esc(r.x.artist)}${r.x.year?` · ${r.x.year}`:""}</span>
     <span>${bpmBtn(r.x.bpm)} ${keyBtn(r.x.key)} <span class="note">${esc(r.x.sub||r.x.genre)}</span> <span class="lcd vibe">${Math.round(Math.min(1,r.score)*100)}%</span> ${r.x.check==="verified"?`<span class="chk ok">✓ checked</span>`:r.x.check==="likely"?`<span class="chk mid">✓ likely</span>`:`<span class="chk est">estimate</span>`} <span class="srctag">${SRCLABEL[r.x.via]||"AI pick"}</span></span>
@@ -957,9 +978,11 @@ function renderSugg(s,ranked,anchor,next,insertAt,label,goal){
     <span class="toggle"><button class="btn small" data-addsugg="${n}">${next?"Insert here":"Add as #"+(insertAt+1)}</button><button class="link" data-rej="${n}">Not for me</button></span></div>`;
   ranked.forEach(r=>{ r.f=vibeScore(anchor,r.x,s,goal).f; r.reason=fitReason(anchor,r.x,r.f,goal); });
   const P=ranked.map((r,n)=>[r,n]).filter(([r])=>r.ok), T=ranked.map((r,n)=>[r,n]).filter(([r])=>!r.ok);
-  out.innerHTML=`<p class="note" style="margin-top:10px"><b>${esc(label)}</b> · ideas from ${src}${ranked.hidden?` · hid ${ranked.hidden} not found on Apple Music`:""}. BPM and key were checked online before showing.</p>`+
+  out.innerHTML=(brief?`<p class="note bridgebrief">${esc(brief)}</p>`:"")+`<p class="note" style="margin-top:10px"><b>${esc(label)}</b> · ideas from ${src}${ranked.hidden?` · hid ${ranked.hidden} not found on Apple Music`:""}. BPM and key were checked online before showing.</p>`+
     (P.length?`<h3 class="sgh">Perfect fit</h3>`+P.map(([r,n])=>card(r,n)).join(""):"")+
-    (T.length?`<h3 class="sgh">Worth a try</h3><p class="note" style="margin:0">Great vibe matches that need a little more care to mix.</p>`+T.map(([r,n])=>card(r,n)).join(""):"");
+    (T.length?`<h3 class="sgh">Worth a try</h3><p class="note" style="margin:0">Great vibe matches that need a little more care to mix.</p>`+T.map(([r,n])=>card(r,n)).join(""):"")+
+    (more?`<button class="btn" id="moreSugg" style="width:100%;margin-top:10px">↻ More suggestions</button>`:"");
+  const mb=$("#moreSugg"); if(mb) mb.onclick=()=>{ track("more_suggestions_clicked"); more(ranked.seen||[]); };
   out.onclick=e=>{ const a=e.target.closest("[data-addsugg]"), r=e.target.closest("[data-rej]"), pv=e.target.closest("[data-pvs]");
     if(pv) return playPreview(ranked[+pv.dataset.pvs].x,pv);
     if(a){ const x=ranked[+a.dataset.addsugg].x; snap(s); x.fromAI=true; x.check=x.check||"unverified"; x.alts=x.alts||[]; s.tracks.splice(insertAt,0,x); save(); track("ai_song_added",{bridge:!!next,source:x.via,fit:ranked[+a.dataset.addsugg].ok?"perfect":"try"}); a.parentElement.innerHTML=`<span class="note">Added as #${insertAt+1} ✓</span>`; drawOrder(s); insertAt++; if(!next) out.querySelectorAll("[data-addsugg]").forEach(b=>b.textContent="Add as #"+(insertAt+1)); msg(`Added “${x.title}” (${x.bpm} BPM, ${x.key}, already checked).`,"ok"); }
@@ -971,20 +994,49 @@ async function runSugg(btn,fn){
   try{ await fn(); }catch(e){ out.innerHTML=`<p class="msg err">Couldn’t reach the AI: ${esc(e.message)}</p>`; }
   if(btn){ btn.disabled=false; btn.textContent=old; }
 }
-function suggestAfter(s,i){
-  const t=s.tracks[i]; if(!t) return; track("ai_suggest_clicked");
+function suggestAfter(s,i,exclude){
+  const t=s.tracks[i]; if(!t) return; track("ai_suggest_clicked",{more:!!exclude});
   const goal=energyTarget(s.shape.curve,i+1,Math.max(s.tracks.length,i+2));
-  runSugg($("#suggest"),async()=>{ const list=await candidates(s,t,null,goal);
-    track("ai_tracks_found",{count:list.length}); renderSugg(s,list,t,null,i+1,`After “${t.title}”`,goal); });
+  const seeds=[t,s.tracks[i-1],s.tracks[i-2]];
+  runSugg($("#suggest"),async()=>{ const list=await candidates(s,t,null,goal,{seeds,exclude});
+    track("ai_tracks_found",{count:list.length}); renderSugg(s,list,t,null,i+1,`After “${t.title}”`,goal,ex=>suggestAfter(s,i,ex)); });
 }
-function bridge(s,i){
+// What's wrong between two songs, and what a bridge track needs to fix it.
+function bridgePlan(s,a,b){
+  const sh=s.shape, tol=tolOf(sh)/100, min=Math.max(RULES[sh.rule].min,.5), km=keyMove(a.key,b.key), br=bpmRel(a.bpm,b.bpm), issues=[];
+  if(km.s<RULES[sh.rule].min) issues.push(`a key jump (${a.key} → ${b.key})`);
+  if(br.pct>tolOf(sh)) issues.push(`a ${br.pct.toFixed(1)}% tempo jump (${a.bpm} → ${b.bpm} BPM)`);
+  let keys=Object.keys(MUSICAL).filter(k=>keyMove(a.key,k).s>=min&&keyMove(k,b.key).s>=min);
+  if(!keys.length) keys=Object.keys(MUSICAL).filter(k=>keyMove(a.key,k).s>=.5&&keyMove(k,b.key).s>=.5);
+  if(!keys.length) keys=[a.key,b.key];
+  const bLo=Math.min(a.bpm,b.bpm), bHi=Math.max(a.bpm,b.bpm);
+  let lo=Math.round(bHi*(1-tol)), hi=Math.round(bLo*(1+tol));       // within your tempo range of BOTH songs
+  if(lo>hi){ const mid=(a.bpm+b.bpm)/2; lo=Math.round(mid*(1-tol/2)); hi=Math.round(mid*(1+tol/2)); }  // gap too big for one step: meet in the middle
+  const brief=`Between #${s.tracks.indexOf(a)+1} and #${s.tracks.indexOf(b)+1}: ${issues.length?issues.join(" and "):"no big problem, but here are smoother links"}. Looking for a song at ${lo}–${hi} BPM in a key that mixes with both (${keys.slice(0,6).join(", ")}), within your Shape the set guardrails.`;
+  return {keys,lo,hi,brief,issues};
+}
+function bridge(s,i,exclude){
   const a=s.tracks[i-1], b=s.tracks[i]; if(!a||!b) return;
   if(!aiOK) return alert(aiWhy);
-  track("bridge_clicked");
+  setAIMode("bridge",i); track("bridge_clicked",{more:!!exclude});
+  const plan=bridgePlan(s,a,b);
   $("#aiPanel").scrollIntoView({behavior:"smooth",block:"start"});
-  runSugg(null,async()=>{ const list=await candidates(s,a,b,null);
-    track("ai_tracks_found",{count:list.length,bridge:true}); renderSugg(s,list,a,b,i,`Bridges from “${a.title}” to “${b.title}”`,null); });
+  runSugg($("#findBridge"),async()=>{ const list=await candidates(s,a,b,null,{seeds:[a,b],keys:plan.keys,lo:plan.lo,hi:plan.hi,exclude,
+      brief:`This is a bridge track: it should fix ${plan.issues.join(" and ")||"the transition"} while mixing well out of the first song and into the second.`});
+    track("ai_tracks_found",{count:list.length,bridge:true});
+    renderSugg(s,list,a,b,i,`Bridges from “${a.title}” to “${b.title}”`,null,ex=>bridge(s,i,ex),plan.brief); });
 }
+// AI panel modes: "Next song" or "Bridge a gap"
+const gapOpts=s=>s.tracks.slice(1).map((t,k)=>{ const i=k+1, x=transition(s.tracks[k],t,s.shape); return `<option value="${i}">${x.keyOk&&x.tempoOk?"":"⚠ "}${i} → ${i+1}: ${esc(s.tracks[k].title)} → ${esc(t.title)}</option>`; }).join("");
+function setAIMode(mode,gap){
+  const n=$("#modeNext"), b=$("#modeBridge"); if(!n) return;
+  n.setAttribute("aria-pressed",mode==="next"); b.setAttribute("aria-pressed",mode==="bridge");
+  $("#nextBox").hidden=mode!=="next"; $("#bridgeBox").hidden=mode!=="bridge";
+  const g=$("#gap"); if(g){ g.innerHTML=gapOpts(curSet); if(gap) g.value=String(gap); else { const bad=[...g.options].find(o=>o.textContent.startsWith("⚠")); if(bad) g.value=bad.value; } showBridgeBrief(); }
+}
+function showBridgeBrief(){ const g=$("#gap"), el=$("#bridgeNote"); if(!g||!el||!g.value){ if(el) el.textContent="Add at least two songs to find a bridge."; return; }
+  const i=+g.value; el.textContent=bridgePlan(curSet,curSet.tracks[i-1],curSet.tracks[i]).brief; }
+let curSet=null;
 
 // ---------- learn & about
 function wheel(){
