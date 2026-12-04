@@ -519,7 +519,7 @@ function genreFits(s,x){ const tags=genresFor(s); if(!tags.length) return true; 
   return tags.some(t=>g.some(v=>v===t||v.includes(t)||t.includes(v)||famOf(v).some(f=>famOf(t).includes(f)))); }
 
 function organizeTab(s){
-  const sh=s.shape;
+  curSet=s; const sh=s.shape;
   $("#tabBody").innerHTML=`<div id="steps"></div><div class="org">
   <section class="panel a-add"><h2>Add songs</h2>
     <label for="paste">Paste a list</label>
@@ -1034,7 +1034,7 @@ function setAIMode(mode,gap){
   $("#nextBox").hidden=mode!=="next"; $("#bridgeBox").hidden=mode!=="bridge";
   const g=$("#gap"); if(g){ g.innerHTML=gapOpts(curSet); if(gap) g.value=String(gap); else { const bad=[...g.options].find(o=>o.textContent.startsWith("⚠")); if(bad) g.value=bad.value; } showBridgeBrief(); }
 }
-function showBridgeBrief(){ const g=$("#gap"), el=$("#bridgeNote"); if(!g||!el||!g.value){ if(el) el.textContent="Add at least two songs to find a bridge."; return; }
+function showBridgeBrief(){ const g=$("#gap"), el=$("#bridgeNote"); if(!g||!el||!g.value||!curSet||!curSet.tracks[+g.value]){ if(el) el.textContent="Add at least two songs to find a bridge."; return; }
   const i=+g.value; el.textContent=bridgePlan(curSet,curSet.tracks[i-1],curSet.tracks[i]).brief; }
 let curSet=null;
 
