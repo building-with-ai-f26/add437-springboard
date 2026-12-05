@@ -34,7 +34,7 @@ HOST = "0.0.0.0" if os.environ.get("PORT") else "127.0.0.1"  # public only on th
 # --- Safety limits (see SECURITY.md)
 PER_VISITOR = 30          # AI requests per visitor...
 WINDOW = 10 * 60          # ...per 10 minutes
-DAILY_TOTAL = 300         # AI requests per day across everyone (spend backstop)
+DAILY_TOTAL = 1000        # AI requests per day across everyone (spend backstop; ~$4 worst case)
 MAX_BODY = 4_000_000      # bytes; a shrunk screenshot is well under this
 MAX_PROMPT = 6_000        # characters
 MAX_TOKENS = 3_000        # cap on each AI reply
