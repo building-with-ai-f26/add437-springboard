@@ -163,10 +163,10 @@
         Build 4 test evidence is in the “Build 4 testing” section below.
       </p>
       <h3 id="video">2-minute demo video</h3>
-      <!-- VIDEO PLACEHOLDER: replace this whole <div> with your YouTube embed (see the Build 5 instructions). -->
-      <div style="aspect-ratio:16/9;max-width:720px;border:2px dashed #c4b5fd;border-radius:12px;display:grid;place-items:center;color:#6b7280;background:#faf5ff;text-align:center;padding:16px">
-        <p style="margin:0"><strong>Video coming soon.</strong><br />A 2-minute walkthrough: who it’s for, building a set start to finish on the live app, the test evidence, cost and next steps.</p>
+      <div style="aspect-ratio:16/9;max-width:720px">
+        <iframe src="https://www.youtube.com/embed/IT2l3QzoBU0" title="Springboard 2-minute demo" style="width:100%;height:100%;border:0;border-radius:12px" allow="accelerometer; encrypted-media; gyroscope; picture-in-picture" allowfullscreen></iframe>
       </div>
+      <p><a href="https://youtu.be/IT2l3QzoBU0">Watch on YouTube</a></p>
     </section>
 
     <!-- LIVING PRD (Updated every week!) -->
@@ -190,7 +190,7 @@
       <h3>3. How It Works Under the Hood & Riskiest Assumption</h3>
       <p><strong>Riskiest Assumption:</strong> Without Spotify’s audio data, can an AI plus public music catalogs give BPM, key and song suggestions accurate enough for a DJ to trust? Build 4 showed that the AI alone invents songs and gets details wrong, so Springboard now confirms every song against real catalogs before the AI fills in details, and checks the results online.</p>
       <p><strong>Simple Architecture (final):</strong> Browser app (sets saved in the browser) → song lookup on Apple Music and Deezer directly from the browser (free, no keys) → my Python server on Render (rate limits, size checks, keeps keys secret) → OpenRouter (GPT-4o mini for song details and reasons, with web search to verify BPM/key and to find SoundCloud links) and the YouTube Data API; Deezer radio is read straight from the browser → results back to the app, with previews streamed from Apple, Deezer, YouTube or SoundCloud.</p>
-      <p><strong>Hosting, data & security:</strong> Hosted on Render’s free tier at <a href="https://dj-app-6xjr.onrender.com/app/">https://dj-app-6xjr.onrender.com/app/</a>. No database and no sign-in. The OpenRouter and YouTube keys live only in Render’s environment settings (the YouTube key is restricted to the YouTube Data API). The server allows 30 AI requests per visitor per 10 minutes and 300 per day, and the OpenRouter key has a hard spending cap. Full audit in <a href="https://github.com/building-with-ai-f26/add437-springboard/blob/main/SECURITY.md">SECURITY.md</a>.</p>
+      <p><strong>Hosting, data & security:</strong> Hosted on Render’s free tier at <a href="https://dj-app-6xjr.onrender.com/app/">https://dj-app-6xjr.onrender.com/app/</a>. No database and no sign-in. The OpenRouter and YouTube keys live only in Render’s environment settings (the YouTube key is restricted to the YouTube Data API). The server allows 30 AI requests per visitor per 10 minutes and 1,000 per day, and the OpenRouter key has a hard spending cap. Full audit in <a href="https://github.com/building-with-ai-f26/add437-springboard/blob/main/SECURITY.md">SECURITY.md</a>.</p>
 
       <h3>PRD v4: what testing changed</h3>
       <ul>
@@ -339,10 +339,10 @@
         <h3>Build 5 · Ship.installer: Launch Ops, Rollback Check & 2-Min Video (Due Dec 7)</h3>
         <ul>
           <li><strong>What shipped:</strong> The PRD v4 priorities from Build 4: a “Confirm your songs” step with real Apple Music matches before anything is added, fallbacks to Deezer, YouTube and SoundCloud for remixes, ▶ previews on every song and suggestion, and flags on songs that can’t be found anywhere. The final PRD is above.</li>
-          <li><strong>Launch Ops & Safety:</strong> No secret keys in the repo or the live site (only the public PostHog key). The OpenRouter and YouTube keys live only in Render’s environment, and the YouTube key is restricted to the YouTube Data API. OpenRouter has a hard spending cap, and the server rate-limits every AI and YouTube request. Rollback: Render → Events → pick the last good deploy → Rollback. [Rollback tested on DATE: took X minutes]</li>
-          <li><strong>2-Minute Video & Final Polish:</strong> [Video coming soon; embedded above]</li>
+          <li><strong>Launch Ops & Safety:</strong> No secret keys in the repo or the live site (only the public PostHog key). The OpenRouter and YouTube keys live only in Render’s environment, and the YouTube key is restricted to the YouTube Data API. OpenRouter has a hard spending cap, and the server rate-limits every AI and YouTube request. Rollback: Render → Events → pick the last good deploy → Rollback. Rollback tested on Dec 5, 2026: the app was live on the previous version in 28 seconds, then I redeployed the latest commit and turned auto-deploy back on.</li>
+          <li><strong>2-Minute Video & Final Polish:</strong> 2-minute video embedded above (<a href="https://youtu.be/IT2l3QzoBU0">YouTube</a>): the problem, a full run of the live app, a real tester session from PostHog, and cost. Final polish: energy jumps now show as amber with an explanation instead of a red error, matching the Camelot guide.</li>
           <li><strong>Demo Day (Dec 8):</strong> A sample set is loaded in the app, the live link is ready, and my slide is in my pod’s deck.</li>
-          <li><strong>Cost & time this week:</strong> $[0.00] in OpenRouter calls · [0] hours</li>
+          <li><strong>Cost & time this week:</strong> $0.75 in OpenRouter calls across the whole project (197 AI requests, about $0.004 each) · about 12 hours (testing with real DJs, tuning suggestions and bridges, bug fixes, rollback test, video and pitch slide)</li>
         </ul>
       </div>
     </section>
