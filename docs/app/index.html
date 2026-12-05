@@ -107,7 +107,7 @@ ol.play{list-style:none;margin:0;padding:0}
 .orow .acts button{background:none;border:1px solid var(--line);border-radius:6px;width:28px;height:28px;padding:0}
 .chk{font-size:.75rem;padding:1px 7px;border-radius:999px;border:1px solid var(--line);color:var(--muted);text-decoration:none;white-space:nowrap}.chk.ok{color:var(--green);border-color:var(--green)}.chk.mid{color:var(--teal);border-color:var(--teal)}.chk.est{color:var(--warn);border-color:var(--warn)}
 .jump{font-size:.82rem;padding:4px 10px 4px 34px}
-.jump.bad{color:var(--red)} .jump.ok{color:var(--muted)}
+.jump.bad{color:var(--red)} .jump.warn{color:var(--amber,#f5b942)} .jump.ok{color:var(--muted)}
 .tool + .tool{margin-top:16px}
 .knobs{display:grid;gap:4px}
 .sugg{border-top:1px solid var(--line);padding:10px 0;display:grid;gap:4px}
@@ -623,7 +623,9 @@ function drawOrder(s){
     let j="";
     if(i>0){ const p=T[i-1], x=transition(p,t,s.shape), why=[], v=Math.round(vibeScore(p,t,s).score*100);
       if(!x.keyOk) why.push(`key jump ${p.key} → ${t.key}`); if(!x.tempoOk) why.push(`${x.pct.toFixed(1)}% BPM jump`);
-      j=why.length?`<div class="jump bad"><span class="led red"></span>Too big a ${why.join(" and ")} · vibe ${v}% <button class="link" data-bridge="${i}">Find a bridge</button></div>`
+      const ej=!x.keyOk&&x.tempoOk&&x.k.s>=.5;
+      j=ej?`<div class="jump warn"><span class="led amber"></span>${esc(x.k.label)} ${p.key} → ${t.key}: works with a short blend on a drop. Strict Camelot flags it; pick “Allow energy jumps” in Shape the set to accept it · vibe ${v}% <button class="link" data-bridge="${i}">Find a bridge</button></div>`
+       :why.length?`<div class="jump bad"><span class="led red"></span>Too big a ${why.join(" and ")} · vibe ${v}% <button class="link" data-bridge="${i}">Find a bridge</button></div>`
         :`<div class="jump ok"><span class="led green"></span>${esc(x.k.label)}${x.half?` (${x.half} time)`:""}, mixes smoothly · vibe ${v}%</div>`; }
     return j+`<div class="orow${t.locked?" locked":""}" draggable="true" data-i="${i}"><span class="grip" aria-hidden="true">≡</span>
       <span><b>${esc(t.title)}</b><br><span class="note">${esc(t.artist)}${t.sub||t.genre?" · "+esc(t.sub||t.genre):""}${t.year?" · "+t.year:""}</span> ${keyBtn(t.key)} ${bpmBtn(t.bpm)} ${prevBtn(t,`data-pv="${i}" data-where="order"`)} ${badgeOf(t,i)}</span>
