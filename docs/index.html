@@ -229,7 +229,7 @@
         </div>
         <div class="stat-box">
           <div class="stat-label">Sponsor Call (Week 6)</div>
-          <div class="stat-value">TBD</div>
+          <div class="stat-value">Maintain, leaning invest (<a href="https://github.com/building-with-ai-f26/add437-springboard/blob/main/SPONSOR_MEMO.md">Sponsor Memo</a>)</div>
         </div>
       </div>
     </section>
@@ -340,7 +340,7 @@
         <h3>Build 5 · Ship.installer: Launch Ops, Rollback Check & 2-Min Video (Due Dec 7)</h3>
         <ul>
           <li><strong>What shipped:</strong> The PRD v4 priorities from Build 4: a “Confirm your songs” step with real Apple Music matches before anything is added, fallbacks to Deezer, YouTube and SoundCloud for remixes, ▶ previews on every song and suggestion, and flags on songs that can’t be found anywhere. The final PRD is above.</li>
-          <li><strong>Launch Ops & Safety:</strong> No secret keys in the repo or the live site (only the public PostHog key). The OpenRouter and YouTube keys live only in Render’s environment, and the YouTube key is restricted to the YouTube Data API. OpenRouter has a hard spending cap, and the server rate-limits every AI and YouTube request. Rollback: Render → Events → pick the last good deploy → Rollback. Rollback tested on Dec 5, 2026: the app was live on the previous version in 28 seconds, then I redeployed the latest commit and turned auto-deploy back on.</li>
+          <li><strong>Launch Ops & Safety:</strong> No secret keys in the repo or the live site (only the public PostHog key). The OpenRouter and YouTube keys live only in Render’s environment, and the YouTube key is restricted to the YouTube Data API. OpenRouter has a hard spending cap, and the server rate-limits every AI and YouTube request. Rollback: Render → Deploys → pick the last good deploy → Rollback. Rollback tested on Dec 5, 2026: the app was live on the previous version in 28 seconds, then I redeployed the latest commit and turned auto-deploy back on.</li>
           <li><strong>2-Minute Video & Final Polish:</strong> 2-minute video embedded above (<a href="https://youtu.be/IT2l3QzoBU0">YouTube</a>): the problem, a full run of the live app, a real tester session from PostHog, and cost. Final polish: energy jumps now show as amber with an explanation instead of a red error, matching the Camelot guide.</li>
           <li><strong>Demo Day (Dec 8):</strong> A sample set is loaded in the app, the live link is ready, and my slide is in my pod’s deck.</li>
           <li><strong>Cost & time this week:</strong> $0.75 in OpenRouter calls across the whole project (197 AI requests, about $0.004 each) · about 12 hours (testing with real DJs, tuning suggestions and bridges, bug fixes, rollback test, video and pitch slide)</li>
